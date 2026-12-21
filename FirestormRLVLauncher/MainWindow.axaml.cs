@@ -757,17 +757,20 @@ namespace FirestormRLVLauncher
         public int IsLoggedIn(IntPtr wnd) {
             StringBuilder sb = new StringBuilder(100);
             GetWindowText(wnd, sb, sb.Capacity);
-            if (sb.ToString().EndsWith("resident"))
-                return 1;
-            else if (sb.ToString().Contains(" - ")) {
+            string title = sb.ToString();
+            if (title.Length == 0) 
+                return -1; //window lost
+            if (title.EndsWith("resident")) 
+                return 1; //login process
+            else if (title.Contains(" - ")) {
                 if (char.IsUpper(_loginData._userName[0])) {
-                    if (char.IsLower(sb.ToString().Split(" - ")[1][0])) {
+                    if (char.IsLower(title.Split(" - ")[1][0])) {
                         return 1;
                     }
                 }
-                return 2;
+                return 2; //Successfully logged in
             }
-            return 0;
+            return 0; //No info (Firestorm-Release...)
         }
 
 
@@ -828,14 +831,20 @@ namespace FirestormRLVLauncher
                 return false;
             }
             i = 0;
+            int titleFails = 0;
             while (i < 1200) {
                 int loggedIn = IsLoggedIn(firestormWnd);
                 if (loggedIn == 2) {
                     AppendStatus("Logged in successfully.");
                     return true;
                 }
-                else if (loggedIn == 0) { //User closed window for example
-                    AppendStatus("Login failed prematurely.", true);
+                else if (loggedIn == 0) { // Usually doesn't happen, but rarely does
+                    if (titleFails == 0)
+                        AppendStatus("Window title incomplete.");
+                    titleFails++;
+                }
+                else if (loggedIn == -1) { //Window lost - user closed probably
+                    AppendStatus("Login failed - window title lost.", true);
                     return false;
                 }
                 await Task.Delay(100);
